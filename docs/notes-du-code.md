@@ -45,10 +45,12 @@ En Java il faut une classe avec getters et setters ; en TypeScript un simple `ty
 C'est **le seul fichier qui va sur internet**.
 
 ### `searchProducts(query)`
-1. On construit l'URL de recherche Open Food Facts (la même que nos collègues).
-2. `fetch(url)` envoie la requête, `response.json()` lit la réponse (JSON).
-3. Si ça plante (le serveur d'Open Food Facts est souvent surchargé), le `catch` réessaie
-   avec leur autre moteur de recherche (`search.openfoodfacts.org`).
+1. **Si on a tapé un code-barres** (que des chiffres), on demande directement ce produit
+   à l'API (`/api/v2/product/<code>.json`), car la recherche classique ne trouve pas les codes-barres.
+2. Sinon, on construit l'URL de recherche Open Food Facts (la même que nos collègues).
+   `fetch(url)` envoie la requête, `response.json()` lit la réponse (JSON).
+3. Si ça plante (le serveur d'Open Food Facts est souvent surchargé) ou si on ne trouve rien,
+   on réessaie avec leur autre moteur de recherche (`search.openfoodfacts.org`).
 4. Une boucle `for` parcourt les produits et crée un `Product` pour chacun,
    comme la boucle `for (JsonNode product : products)` de nos collègues.
 

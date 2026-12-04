@@ -24,22 +24,35 @@ export const ALLERGENS: { [tag: string]: string } = {
 };
 
 export async function searchProducts(query: string): Promise<Product[]> {
-  let products;
+  let products = [];
 
-  try {
-    // Construire l'URL de recherche (la même que dans le projet web)
-    const url =
-      'https://fr.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(query) +
-      '&search_simple=1&action=process&json=1&page_size=30';
-    const response = await fetch(url);
+  if (/^[0-9]+$/.test(query.trim())) {
+    // Que des chiffres = un code-barres : on demande directement ce produit
+    const response = await fetch('https://fr.openfoodfacts.org/api/v2/product/' + query.trim() + '.json');
     const data = await response.json();
-    products = data.products;
-  } catch {
-    // Le serveur est souvent surchargé : dans ce cas on utilise leur autre moteur de recherche
-    const url = 'https://search.openfoodfacts.org/search?langs=fr&page_size=30&q=' + encodeURIComponent(query);
-    const response = await fetch(url);
-    const data = await response.json();
-    products = data.hits;
+    if (data.status === 1) {
+      products = [data.product];
+    }
+  } else {
+    try {
+      // Construire l'URL de recherche (la même que dans le projet web)
+      const url =
+        'https://fr.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(query) +
+        '&search_simple=1&action=process&json=1&page_size=30';
+      const response = await fetch(url);
+      const data = await response.json();
+      products = data.products;
+    } catch {
+      // Le serveur est souvent surchargé (erreur) : on passe à l'autre moteur juste en dessous
+    }
+
+    if (products.length === 0) {
+      // Rien trouvé ou erreur : on essaie l'autre moteur de recherche d'Open Food Facts
+      const url = 'https://search.openfoodfacts.org/search?langs=fr&page_size=30&q=' + encodeURIComponent(query);
+      const response = await fetch(url);
+      const data = await response.json();
+      products = data.hits;
+    }
   }
 
   // On récupère tous les éléments que l'on souhaite afficher
