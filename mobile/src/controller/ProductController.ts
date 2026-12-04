@@ -89,8 +89,8 @@ export async function searchProducts(query: string): Promise<Product[]> {
 }
 
 // La marque arrive sous la forme "Danone, Activia" (ou ["Danone", "Activia"]) : on garde la première
-function firstBrand(brands: any): string {
-  if (!brands) return '';
+function firstBrand(brands: string | string[] | undefined): string {
+  if (!brands || brands.length === 0) return '';
   if (Array.isArray(brands)) return brands[0].replace('xx:', '');
   return brands.split(',')[0].trim();
 }

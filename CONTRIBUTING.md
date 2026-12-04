@@ -83,8 +83,8 @@ Exemples : `feat(fiche): affiche la liste des allergènes`, `fix(recherche): ign
 ## 5. Code
 
 - TypeScript strict : pas de `any` sans justification.
-- Composants dans `src/components`, écrans dans `src/screens`.
-- **Ne jamais appeler une API directement depuis un composant** : passer par `src/services`.
+- Modèle dans `src/model`, contrôleur dans `src/controller`, pages dans `src/screens`, composants dans `src/components`.
+- **Ne jamais appeler une API directement depuis un composant** : passer par `src/controller/ProductController.ts`.
 - Lancer `npm run typecheck` avant de pousser.
 
 ## 6. Réglages GitHub à activer (par le propriétaire du dépôt)
