@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductCard } from '../components/ProductCard';
+import { CompareScreen } from './CompareScreen';
 import { ProductDetail } from '../components/ProductDetail';
 import { SearchBar } from '../components/SearchBar';
 import {
@@ -20,6 +21,9 @@ import {
 } from '../controller/ProductController';
 import { Product } from '../model/Product';
 import { colors, nutriScoreColors } from '../style/theme';
+
+// On compare entre 2 et 4 produits
+const MAX_COMPARE = 4;
 
 // Seuils proposés pour le filtre "sucres maximum" (boutons plutôt qu'un champ à taper : pas de saisie invalide)
 const SUGAR_STEPS = [5, 10, 20];
@@ -46,6 +50,11 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
   // Tri
   const [sortBy, setSortBy] = useState<SortBy>('none');
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
+
+  // Comparaison : les produits choisis (on garde les produits entiers, pas juste les codes,
+  // pour qu'ils restent dans la comparaison même après une nouvelle recherche)
+  const [compareList, setCompareList] = useState<Product[]>([]);
+  const [showCompare, setShowCompare] = useState(false);
 
   // Si on arrive depuis l'accueil avec une recherche, on la lance tout de suite
   useEffect(() => {
@@ -75,6 +84,15 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
       setAllergens(allergens.filter((a) => a !== allergen));
     } else {
       setAllergens([...allergens, allergen]);
+    }
+  }
+
+  // Ajoute le produit à la comparaison, ou le retire s'il y est déjà (4 produits maximum)
+  function toggleCompare(product: Product) {
+    if (compareList.some((p) => p.code === product.code)) {
+      setCompareList(compareList.filter((p) => p.code !== product.code));
+    } else if (compareList.length < MAX_COMPARE) {
+      setCompareList([...compareList, product]);
     }
   }
 
@@ -176,11 +194,41 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
 
         {!loading &&
           shownProducts.map((product) => (
-            <ProductCard key={product.code} product={product} onPress={() => setSelected(product)} />
+            <ProductCard
+              key={product.code}
+              product={product}
+              onPress={() => setSelected(product)}
+              compared={compareList.some((p) => p.code === product.code)}
+              compareFull={compareList.length >= MAX_COMPARE}
+              onToggleCompare={() => toggleCompare(product)}
+            />
           ))}
       </ScrollView>
 
+      {/* Barre de comparaison en bas, visible dès qu'un produit est choisi */}
+      {compareList.length > 0 && (
+        <View style={styles.compareBar}>
+          <Text style={styles.compareCount}>
+            {compareList.length} / {MAX_COMPARE} produit(s)
+          </Text>
+          <Pressable onPress={() => setCompareList([])}>
+            <Text style={styles.compareClear}>Vider</Text>
+          </Pressable>
+          <Pressable style={styles.compareButton} onPress={() => setShowCompare(true)}>
+            <Text style={styles.compareButtonText}>Comparer</Text>
+          </Pressable>
+        </View>
+      )}
+
       <ProductDetail product={selected} onClose={() => setSelected(null)} />
+
+      <CompareScreen
+        visible={showCompare}
+        products={compareList}
+        onRemove={(code) => setCompareList(compareList.filter((p) => p.code !== code))}
+        onClear={() => setCompareList([])}
+        onClose={() => setShowCompare(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -206,4 +254,18 @@ const styles = StyleSheet.create({
   choice: { borderWidth: 1, borderColor: colors.border, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
   message: { textAlign: 'center', color: colors.grey, fontSize: 15, marginTop: 40 },
   grey: { color: colors.grey },
+  compareBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    padding: 12,
+    paddingHorizontal: 16,
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  compareCount: { flex: 1, fontWeight: 'bold', color: colors.text },
+  compareClear: { color: colors.red, fontWeight: 'bold' },
+  compareButton: { backgroundColor: colors.green, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  compareButtonText: { color: colors.white, fontWeight: 'bold' },
 });
