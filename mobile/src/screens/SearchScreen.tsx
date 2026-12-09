@@ -7,9 +7,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProductCard } from '../components/ProductCard';
 import { ProductDetail } from '../components/ProductDetail';
 import { SearchBar } from '../components/SearchBar';
-import { ALLERGENS, isAllergenFree, isValidNutriScore, searchProducts } from '../controller/ProductController';
+import {
+  ALLERGENS,
+  isAllergenFree,
+  isColorantFree,
+  isUnderSugarMax,
+  isValidNutriScore,
+  searchProducts,
+  SortBy,
+  sortProducts,
+  SortOrder,
+} from '../controller/ProductController';
 import { Product } from '../model/Product';
 import { colors, nutriScoreColors } from '../style/theme';
+
+// Seuils proposés pour le filtre "sucres maximum" (boutons plutôt qu'un champ à taper : pas de saisie invalide)
+const SUGAR_STEPS = [5, 10, 20];
 
 type Props = {
   firstSearch: string; // recherche tapée sur la page d'accueil
@@ -27,6 +40,12 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
   const [showFilters, setShowFilters] = useState(false);
   const [nutriScore, setNutriScore] = useState<string | null>(null);
   const [allergens, setAllergens] = useState<string[]>([]);
+  const [noColorants, setNoColorants] = useState(false);
+  const [sugarMax, setSugarMax] = useState<number | null>(null); // en g pour 100 g
+
+  // Tri
+  const [sortBy, setSortBy] = useState<SortBy>('none');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
 
   // Si on arrive depuis l'accueil avec une recherche, on la lance tout de suite
   useEffect(() => {
@@ -59,10 +78,16 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
     }
   }
 
-  // On applique les filtres sur les produits trouvés
+  // 1) On garde les produits qui passent tous les filtres
   const filteredProducts = products.filter(
-    (product) => isValidNutriScore(product, nutriScore) && isAllergenFree(product, allergens),
+    (product) =>
+      isValidNutriScore(product, nutriScore) &&
+      isAllergenFree(product, allergens) &&
+      isColorantFree(product, noColorants) &&
+      isUnderSugarMax(product, sugarMax),
   );
+  // 2) Puis on les trie (les filtres et le tri se cumulent)
+  const shownProducts = sortProducts(filteredProducts, sortBy, sortOrder);
 
   return (
     <SafeAreaView style={styles.page}>
@@ -107,6 +132,34 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
                 />
               ))}
             </View>
+
+            <Text style={styles.title}>ADDITIFS</Text>
+            <View style={styles.row}>
+              <Choice label="Sans colorants" active={noColorants} onPress={() => setNoColorants(!noColorants)} />
+            </View>
+
+            <Text style={styles.title}>SUCRES MAXIMUM (POUR 100 G)</Text>
+            <View style={styles.row}>
+              <Choice label="Tous" active={sugarMax === null} onPress={() => setSugarMax(null)} />
+              {/* 5 g = seuil "faible en sucres" des repères nutritionnels */}
+              {SUGAR_STEPS.map((grams) => (
+                <Choice key={grams} label={grams + ' g'} active={sugarMax === grams} onPress={() => setSugarMax(grams)} />
+              ))}
+            </View>
+
+            <Text style={styles.title}>TRIER PAR</Text>
+            <View style={styles.row}>
+              <Choice label="Pertinence" active={sortBy === 'none'} onPress={() => setSortBy('none')} />
+              <Choice label="Nutri-Score" active={sortBy === 'nutriscore'} onPress={() => setSortBy('nutriscore')} />
+              <Choice label="Sucres" active={sortBy === 'sugars'} onPress={() => setSortBy('sugars')} />
+              {sortBy !== 'none' && (
+                <Choice
+                  label={sortOrder === 'asc' ? '↑ Croissant' : '↓ Décroissant'}
+                  active={false}
+                  onPress={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
+                />
+              )}
+            </View>
           </View>
         )}
 
@@ -122,7 +175,7 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
         )}
 
         {!loading &&
-          filteredProducts.map((product) => (
+          shownProducts.map((product) => (
             <ProductCard key={product.code} product={product} onPress={() => setSelected(product)} />
           ))}
       </ScrollView>
