@@ -21,4 +21,4 @@ Closes #
 - [ ] La PR cible `develop`
 - [ ] `npm run typecheck` passe
 - [ ] Testé sur Expo Go (iOS ou Android) ou sur le web
-- [ ] Pas d'appel API direct dans un composant (passer par `src/services`)
+- [ ] Pas d'appel API direct dans une page ou un composant (passer par `src/controller/ProductController.ts`)
