@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BarcodeScanner } from '../components/BarcodeScanner';
 import { ProductCard } from '../components/ProductCard';
 import { CompareScreen } from './CompareScreen';
 import { ProductDetail } from '../components/ProductDetail';
@@ -56,19 +57,30 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
   const [compareList, setCompareList] = useState<Product[]>([]);
   const [showCompare, setShowCompare] = useState(false);
 
+  // Scanner de code-barres
+  const [showScanner, setShowScanner] = useState(false);
+
+  // Code lu par la caméra : on ferme le scanner, on l'affiche dans la barre et on lance la recherche
+  function onScanned(code: string) {
+    setShowScanner(false);
+    setText(code);
+    search(code);
+  }
+
   // Si on arrive depuis l'accueil avec une recherche, on la lance tout de suite
   useEffect(() => {
     if (firstSearch !== '') search();
   }, []);
 
-  async function search() {
-    if (text.trim() === '') {
+  // `value` = le texte à chercher : ce qui est tapé (par défaut) ou le code-barres scanné
+  async function search(value: string = text) {
+    if (value.trim() === '') {
       setMessage('Veuillez entrer un nom de produit.');
       return;
     }
     setLoading(true);
     try {
-      const result = await searchProducts(text);
+      const result = await searchProducts(value);
       setProducts(result);
       setMessage(result.length === 0 ? 'Aucun produit trouvé.' : '');
     } catch {
@@ -120,7 +132,7 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
           </Pressable>
         </View>
 
-        <SearchBar value={text} onChange={setText} onSearch={search} />
+        <SearchBar value={text} onChange={setText} onSearch={() => search()} onScan={() => setShowScanner(true)} />
 
         {/* Filtres */}
         {showFilters && (
@@ -229,6 +241,8 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
         onClear={() => setCompareList([])}
         onClose={() => setShowCompare(false)}
       />
+
+      <BarcodeScanner visible={showScanner} onScanned={onScanned} onClose={() => setShowScanner(false)} />
     </SafeAreaView>
   );
 }
