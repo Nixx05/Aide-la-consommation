@@ -7,11 +7,16 @@ import { colors, nutriScoreColors } from '../style/theme';
 
 type Props = {
   product: Product;
-  onPress: () => void;
+  onPress: () => void; // ouvre la fiche produit
+  compared: boolean; // le produit est déjà dans la comparaison
+  compareFull: boolean; // 4 produits déjà choisis : on ne peut plus en ajouter
+  onToggleCompare: () => void; // ajoute ou retire le produit de la comparaison
 };
 
-export function ProductCard({ product, onPress }: Props) {
+export function ProductCard({ product, onPress, compared, compareFull, onToggleCompare }: Props) {
   const colorants = product.additives.filter(isColorant).length;
+  // On peut toujours retirer un produit, mais pas en ajouter un 5e
+  const compareDisabled = !compared && compareFull;
 
   return (
     <Pressable style={styles.card} onPress={onPress}>
@@ -39,6 +44,19 @@ export function ProductCard({ product, onPress }: Props) {
           {product.additives.length} additif(s)
           {colorants > 0 && <Text style={styles.red}> dont {colorants} colorant(s)</Text>}
         </Text>
+
+        {/* Pas de `disabled` ici : un bouton désactivé laisse passer le clic à la carte,
+            qui ouvrirait la fiche produit. On garde le clic et on ne fait rien si c'est plein. */}
+        <Pressable
+          onPress={() => {
+            if (!compareDisabled) onToggleCompare();
+          }}
+          style={[styles.compare, compared && styles.compareOn, compareDisabled && styles.compareOff]}
+        >
+          <Text style={[styles.compareText, compared && { color: colors.white }, compareDisabled && { color: colors.grey }]}>
+            {compared ? '✓ Dans la comparaison' : compareDisabled ? 'Comparaison pleine (4 max)' : '+ Comparer'}
+          </Text>
+        </Pressable>
       </View>
     </Pressable>
   );
@@ -72,4 +90,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   score: { width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   scoreText: { color: colors.white, fontWeight: 'bold', fontSize: 16 },
+  compare: { alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.green, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 },
+  compareOn: { backgroundColor: colors.green },
+  compareOff: { borderColor: colors.border },
+  compareText: { color: colors.green, fontWeight: 'bold', fontSize: 13 },
 });

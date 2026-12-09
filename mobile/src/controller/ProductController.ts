@@ -127,3 +127,61 @@ export function isColorant(additive: string): boolean {
   const number = parseInt(additive.slice(1));
   return number >= 100 && number <= 199;
 }
+
+// Filtre "sans colorants" : retourne false dès qu'un additif du produit est un colorant
+export function isColorantFree(product: Product, filterOn: boolean): boolean {
+  if (!filterOn) {
+    return true; // Pas de filtre
+  }
+  for (const additive of product.additives) {
+    if (isColorant(additive)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Filtre "sucres maximum" : garde les produits qui ont au plus `max` g de sucres pour 100 g
+export function isUnderSugarMax(product: Product, max: number | null): boolean {
+  if (max === null) {
+    return true; // Pas de filtre
+  }
+  if (product.sugars === null) {
+    return false; // Sucres inconnus : on ne peut pas garantir le seuil, on l'enlève (même règle que le Nutri-Score)
+  }
+  return product.sugars <= max;
+}
+
+/// Tri
+
+export type SortBy = 'none' | 'nutriscore' | 'sugars';
+export type SortOrder = 'asc' | 'desc';
+
+// Valeur utilisée pour comparer deux produits (null = inconnue)
+function sortValue(product: Product, sortBy: SortBy): number | null {
+  if (sortBy === 'nutriscore') {
+    const nutriScoreMap: { [score: string]: number } = { a: 1, b: 2, c: 3, d: 4, e: 5 };
+    return product.nutriScore === null ? null : nutriScoreMap[product.nutriScore];
+  }
+  if (sortBy === 'sugars') {
+    return product.sugars;
+  }
+  return null;
+}
+
+// Trie les produits par Nutri-Score ou par sucres, croissant ("asc") ou décroissant ("desc").
+// Les produits dont la valeur est inconnue vont toujours à la fin.
+// On renvoie une copie ([...products]) pour ne pas modifier la liste reçue de l'API.
+export function sortProducts(products: Product[], sortBy: SortBy, order: SortOrder): Product[] {
+  if (sortBy === 'none') {
+    return products; // Ordre de l'API (pertinence)
+  }
+  return [...products].sort((p1, p2) => {
+    const v1 = sortValue(p1, sortBy);
+    const v2 = sortValue(p2, sortBy);
+    if (v1 === null && v2 === null) return 0;
+    if (v1 === null) return 1; // p1 inconnu -> après
+    if (v2 === null) return -1; // p2 inconnu -> après
+    return order === 'asc' ? v1 - v2 : v2 - v1;
+  });
+}

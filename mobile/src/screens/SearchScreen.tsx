@@ -4,12 +4,30 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BarcodeScanner } from '../components/BarcodeScanner';
 import { ProductCard } from '../components/ProductCard';
+import { CompareScreen } from './CompareScreen';
 import { ProductDetail } from '../components/ProductDetail';
 import { SearchBar } from '../components/SearchBar';
-import { ALLERGENS, isAllergenFree, isValidNutriScore, searchProducts } from '../controller/ProductController';
+import {
+  ALLERGENS,
+  isAllergenFree,
+  isColorantFree,
+  isUnderSugarMax,
+  isValidNutriScore,
+  searchProducts,
+  SortBy,
+  sortProducts,
+  SortOrder,
+} from '../controller/ProductController';
 import { Product } from '../model/Product';
 import { colors, nutriScoreColors } from '../style/theme';
+
+// On compare entre 2 et 4 produits
+const MAX_COMPARE = 4;
+
+// Seuils proposés pour le filtre "sucres maximum" (boutons plutôt qu'un champ à taper : pas de saisie invalide)
+const SUGAR_STEPS = [5, 10, 20];
 
 type Props = {
   firstSearch: string; // recherche tapée sur la page d'accueil
@@ -27,20 +45,42 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
   const [showFilters, setShowFilters] = useState(false);
   const [nutriScore, setNutriScore] = useState<string | null>(null);
   const [allergens, setAllergens] = useState<string[]>([]);
+  const [noColorants, setNoColorants] = useState(false);
+  const [sugarMax, setSugarMax] = useState<number | null>(null); // en g pour 100 g
+
+  // Tri
+  const [sortBy, setSortBy] = useState<SortBy>('none');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
+
+  // Comparaison : les produits choisis (on garde les produits entiers, pas juste les codes,
+  // pour qu'ils restent dans la comparaison même après une nouvelle recherche)
+  const [compareList, setCompareList] = useState<Product[]>([]);
+  const [showCompare, setShowCompare] = useState(false);
+
+  // Scanner de code-barres
+  const [showScanner, setShowScanner] = useState(false);
+
+  // Code lu par la caméra : on ferme le scanner, on l'affiche dans la barre et on lance la recherche
+  function onScanned(code: string) {
+    setShowScanner(false);
+    setText(code);
+    search(code);
+  }
 
   // Si on arrive depuis l'accueil avec une recherche, on la lance tout de suite
   useEffect(() => {
     if (firstSearch !== '') search();
   }, []);
 
-  async function search() {
-    if (text.trim() === '') {
+  // `value` = le texte à chercher : ce qui est tapé (par défaut) ou le code-barres scanné
+  async function search(value: string = text) {
+    if (value.trim() === '') {
       setMessage('Veuillez entrer un nom de produit.');
       return;
     }
     setLoading(true);
     try {
-      const result = await searchProducts(text);
+      const result = await searchProducts(value);
       setProducts(result);
       setMessage(result.length === 0 ? 'Aucun produit trouvé.' : '');
     } catch {
@@ -59,10 +99,25 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
     }
   }
 
-  // On applique les filtres sur les produits trouvés
+  // Ajoute le produit à la comparaison, ou le retire s'il y est déjà (4 produits maximum)
+  function toggleCompare(product: Product) {
+    if (compareList.some((p) => p.code === product.code)) {
+      setCompareList(compareList.filter((p) => p.code !== product.code));
+    } else if (compareList.length < MAX_COMPARE) {
+      setCompareList([...compareList, product]);
+    }
+  }
+
+  // 1) On garde les produits qui passent tous les filtres
   const filteredProducts = products.filter(
-    (product) => isValidNutriScore(product, nutriScore) && isAllergenFree(product, allergens),
+    (product) =>
+      isValidNutriScore(product, nutriScore) &&
+      isAllergenFree(product, allergens) &&
+      isColorantFree(product, noColorants) &&
+      isUnderSugarMax(product, sugarMax),
   );
+  // 2) Puis on les trie (les filtres et le tri se cumulent)
+  const shownProducts = sortProducts(filteredProducts, sortBy, sortOrder);
 
   return (
     <SafeAreaView style={styles.page}>
@@ -77,7 +132,7 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
           </Pressable>
         </View>
 
-        <SearchBar value={text} onChange={setText} onSearch={search} />
+        <SearchBar value={text} onChange={setText} onSearch={() => search()} onScan={() => setShowScanner(true)} />
 
         {/* Filtres */}
         {showFilters && (
@@ -107,6 +162,34 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
                 />
               ))}
             </View>
+
+            <Text style={styles.title}>ADDITIFS</Text>
+            <View style={styles.row}>
+              <Choice label="Sans colorants" active={noColorants} onPress={() => setNoColorants(!noColorants)} />
+            </View>
+
+            <Text style={styles.title}>SUCRES MAXIMUM (POUR 100 G)</Text>
+            <View style={styles.row}>
+              <Choice label="Tous" active={sugarMax === null} onPress={() => setSugarMax(null)} />
+              {/* 5 g = seuil "faible en sucres" des repères nutritionnels */}
+              {SUGAR_STEPS.map((grams) => (
+                <Choice key={grams} label={grams + ' g'} active={sugarMax === grams} onPress={() => setSugarMax(grams)} />
+              ))}
+            </View>
+
+            <Text style={styles.title}>TRIER PAR</Text>
+            <View style={styles.row}>
+              <Choice label="Pertinence" active={sortBy === 'none'} onPress={() => setSortBy('none')} />
+              <Choice label="Nutri-Score" active={sortBy === 'nutriscore'} onPress={() => setSortBy('nutriscore')} />
+              <Choice label="Sucres" active={sortBy === 'sugars'} onPress={() => setSortBy('sugars')} />
+              {sortBy !== 'none' && (
+                <Choice
+                  label={sortOrder === 'asc' ? '↑ Croissant' : '↓ Décroissant'}
+                  active={false}
+                  onPress={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
+                />
+              )}
+            </View>
           </View>
         )}
 
@@ -122,12 +205,44 @@ export function SearchScreen({ firstSearch, goHome }: Props) {
         )}
 
         {!loading &&
-          filteredProducts.map((product) => (
-            <ProductCard key={product.code} product={product} onPress={() => setSelected(product)} />
+          shownProducts.map((product) => (
+            <ProductCard
+              key={product.code}
+              product={product}
+              onPress={() => setSelected(product)}
+              compared={compareList.some((p) => p.code === product.code)}
+              compareFull={compareList.length >= MAX_COMPARE}
+              onToggleCompare={() => toggleCompare(product)}
+            />
           ))}
       </ScrollView>
 
+      {/* Barre de comparaison en bas, visible dès qu'un produit est choisi */}
+      {compareList.length > 0 && (
+        <View style={styles.compareBar}>
+          <Text style={styles.compareCount}>
+            {compareList.length} / {MAX_COMPARE} produit(s)
+          </Text>
+          <Pressable onPress={() => setCompareList([])}>
+            <Text style={styles.compareClear}>Vider</Text>
+          </Pressable>
+          <Pressable style={styles.compareButton} onPress={() => setShowCompare(true)}>
+            <Text style={styles.compareButtonText}>Comparer</Text>
+          </Pressable>
+        </View>
+      )}
+
       <ProductDetail product={selected} onClose={() => setSelected(null)} />
+
+      <CompareScreen
+        visible={showCompare}
+        products={compareList}
+        onRemove={(code) => setCompareList(compareList.filter((p) => p.code !== code))}
+        onClear={() => setCompareList([])}
+        onClose={() => setShowCompare(false)}
+      />
+
+      <BarcodeScanner visible={showScanner} onScanned={onScanned} onClose={() => setShowScanner(false)} />
     </SafeAreaView>
   );
 }
@@ -153,4 +268,18 @@ const styles = StyleSheet.create({
   choice: { borderWidth: 1, borderColor: colors.border, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
   message: { textAlign: 'center', color: colors.grey, fontSize: 15, marginTop: 40 },
   grey: { color: colors.grey },
+  compareBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    padding: 12,
+    paddingHorizontal: 16,
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  compareCount: { flex: 1, fontWeight: 'bold', color: colors.text },
+  compareClear: { color: colors.red, fontWeight: 'bold' },
+  compareButton: { backgroundColor: colors.green, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  compareButtonText: { color: colors.white, fontWeight: 'bold' },
 });

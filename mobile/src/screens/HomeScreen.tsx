@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BarcodeScanner } from '../components/BarcodeScanner';
 import { SearchBar } from '../components/SearchBar';
 import { colors } from '../style/theme';
 
@@ -14,6 +15,7 @@ type Props = {
 
 export function HomeScreen({ goToSearch }: Props) {
   const [text, setText] = useState('');
+  const [showScanner, setShowScanner] = useState(false);
 
   return (
     <SafeAreaView style={styles.page}>
@@ -26,7 +28,12 @@ export function HomeScreen({ goToSearch }: Props) {
           <Text style={styles.text}>
             Cherchez un produit du supermarché et voyez en un coup d'œil s'il est bon pour vous.
           </Text>
-          <SearchBar value={text} onChange={setText} onSearch={() => goToSearch(text)} />
+          <SearchBar
+            value={text}
+            onChange={setText}
+            onSearch={() => goToSearch(text)}
+            onScan={() => setShowScanner(true)}
+          />
 
           <View style={styles.row}>
             {IDEAS.map((idea) => (
@@ -51,6 +58,16 @@ export function HomeScreen({ goToSearch }: Props) {
 
         <Text style={styles.footer}>Projet tutoré · Données Open Food Facts</Text>
       </ScrollView>
+
+      {/* Code scanné depuis l'accueil : on va sur la page de recherche avec ce code */}
+      <BarcodeScanner
+        visible={showScanner}
+        onScanned={(code) => {
+          setShowScanner(false);
+          goToSearch(code);
+        }}
+        onClose={() => setShowScanner(false)}
+      />
     </SafeAreaView>
   );
 }

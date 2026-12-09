@@ -2,7 +2,7 @@
 
 Application mobile (projet tutoré) qui permet de **rechercher des produits alimentaires par leur nom** et, à terme, de les **comparer** selon des critères nutritionnels : Nutri-Score, sucres, matières grasses, additifs, colorants…
 
-> **État actuel (v0.2.0)** : page d'accueil, recherche branchée sur l'API **Open Food Facts**, filtres Nutri-Score et allergènes.
+> **État actuel (v0.3.0)** : recherche sur l'API **Open Food Facts** (nom, marque, code-barres tapé ou scanné), filtres, tri et comparaison de produits.
 
 ## Fonctionnalités
 
@@ -12,14 +12,16 @@ Application mobile (projet tutoré) qui permet de **rechercher des produits alim
 | Fiche produit (Nutri-Score, NOVA, valeurs pour 100 g, additifs) | ✅ v0.1.0 |
 | Page d'accueil | ✅ v0.2.0 |
 | Filtres Nutri-Score minimum et « sans allergène » | ✅ v0.2.0 |
-| Comparaison de produits | 🔜 `feature/comparaison` |
+| Filtres « sans colorants » et « sucres maximum », tri par Nutri-Score ou sucres | ✅ v0.3.0 |
+| Comparaison de 2 à 4 produits | ✅ v0.3.0 |
 | Connexion à l'API Open Food Facts | ✅ v0.2.0 |
-| Scan de code-barres | 💡 idée |
+| Scan de code-barres avec la caméra (téléphone) | ✅ v0.3.0 |
 
 ## Stack technique
 
 - [Expo](https://expo.dev) + React Native + TypeScript
 - react-native-web pour la version navigateur
+- expo-camera pour scanner les codes-barres
 - Données : API Open Food Facts (pas de back-end à nous)
 
 ## Démarrer
