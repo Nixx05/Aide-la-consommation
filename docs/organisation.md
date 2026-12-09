@@ -14,12 +14,11 @@ Proposition de répartition — à adapter et à compléter avec vos prénoms.
 
 | Branche | Statut |
 | --- | --- |
-| `main` | v0.1.0 — recherche sur données fictives |
+| `main` | v0.3.0 — dernière version livrée (tag `v0.3.0`) |
 | `develop` | Intégration |
-| `feature/integration-api` | API Open Food Facts, page d'accueil, filtres, fiche produit — PR #1 vers `develop` |
-| `feature/filtres-tri` | Filtres colorants et sucres, tri (part de `feature/integration-api`) |
-| `feature/comparaison` | Comparaison de 2 à 4 produits (part de `feature/filtres-tri`) |
-| `feature/scan-code-barres` | Scan avec expo-camera (part de `feature/comparaison`) |
+
+Les branches de fonctionnalité sont supprimées une fois fusionnées : leur historique reste dans
+`develop` et dans les Pull Requests (#1 API et accueil, #2 filtres / tri / comparaison / scan, #3 release v0.3.0).
 
 Pour une nouvelle fonctionnalité (ex : favoris), créer la branche à partir de `develop` :
 `git switch develop`, `git pull`, puis `git switch -c feature/favoris`.
